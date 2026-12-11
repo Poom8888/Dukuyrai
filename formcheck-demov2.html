@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FormCheck</title>
+<meta name="claude:search" content="แอปตรวจท่าออกกำลังกาย (สควอต วิดพื้น) จากวิดีโอหรือกล้องสด แยกเป็นหน้าโปรไฟล์ หน้าตรวจท่า หน้าผลและแชตโค้ช และหน้าฐานข้อมูลจำลอง ใช้ MediaPipe Pose วัดมุมข้อต่อ นับครั้ง ให้คะแนนและคำแนะนำภาษาไทย ธีมสว่างและมืด มีโหมดตัวอย่างจำลอง">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* direction: protractor-and-ink. Ink navy on chalk surfaces, one vermilion accent used only for angles and active states. Pages: profile, check, result, data. */
+:root{--bg:#F1F3F0;--surface:#FFFFFF;--sunk:#E8ECE8;--ink:#16223B;--mut:#5A667D;--line:#D9DED9;--accent:#E2502B;--accent-ink:#B83A19;--primary:#16223B;--on-primary:#FFFFFF;--chip:#E6ECF8;--chart:#2B4C9B;--ok:#1E8E5A;--warn:#A8700F;--bad:#C23B36;--okbg:rgba(30,142,90,.12);--warnbg:rgba(168,112,15,.13);--badbg:rgba(194,59,54,.11);--stage:#0B111C;--display:'Prompt','IBM Plex Sans Thai',system-ui,sans-serif;--body:'IBM Plex Sans Thai',system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1320;--surface:#151D2E;--sunk:#0F1626;--ink:#E8EDF7;--mut:#9AA6BD;--line:#26324A;--accent:#FF7B57;--accent-ink:#FF8E6E;--primary:#E8EDF7;--on-primary:#0D1320;--chip:#1D2842;--chart:#8DB0FF;--ok:#4CCB8D;--warn:#E4B15A;--bad:#FF857F;--okbg:rgba(76,203,141,.14);--warnbg:rgba(228,177,90,.15);--badbg:rgba(255,133,127,.14);--stage:#080C15;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0D1320;--surface:#151D2E;--sunk:#0F1626;--ink:#E8EDF7;--mut:#9AA6BD;--line:#26324A;--accent:#FF7B57;--accent-ink:#FF8E6E;--primary:#E8EDF7;--on-primary:#0D1320;--chip:#1D2842;--chart:#8DB0FF;--ok:#4CCB8D;--warn:#E4B15A;--bad:#FF857F;--okbg:rgba(76,203,141,.14);--warnbg:rgba(228,177,90,.15);--badbg:rgba(255,133,127,.14);--stage:#080C15;color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<header class="top">
+<style>
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1120px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:600;font-size:18px;text-decoration:none;color:var(--ink)}
+.brand svg{display:block}
+nav.steps{display:flex;gap:4px;margin-left:auto;overflow-x:auto;max-width:100%;padding:2px}
+nav.steps a{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;text-decoration:none;color:var(--mut);font-weight:500;white-space:nowrap;border:1px solid transparent}
+nav.steps a:hover{color:var(--ink);background:var(--sunk)}
+nav.steps a b{font:600 12px var(--display);width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--sunk);color:var(--mut)}
+nav.steps a[aria-current="page"]{color:var(--ink);background:var(--surface);border-color:var(--line)}
+nav.steps a[aria-current="page"] b{background:var(--accent);color:#fff}
+.who{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:500;font-size:14px}
+.who i{font:600 14px var(--display);font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--chip);display:grid;place-items:center}
+@media(max-width:760px){.who span{display:none}nav.steps{order:3;width:100%;margin-left:0}}
+</style>
+<div class="top-in">
+<a class="brand" href="#check" aria-label="FormCheck หน้าตรวจท่า">
+<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 24H25M4 24L18 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M15 24A11 11 0 0 0 10.7 15.3" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/></svg>
+FormCheck</a>
+<nav class="steps" aria-label="เมนูหลัก">
+<a href="#profile" data-p="profile"><b>1</b>โปรไฟล์</a>
+<a href="#check" data-p="check"><b>2</b>ตรวจท่า</a>
+<a href="#result" data-p="result"><b>3</b>ผลและโค้ช</a>
+<a href="#data" data-p="data">ฐานข้อมูล</a>
+</nav>
+<a class="who" href="#profile" id="who"><i id="whoI">?</i><span id="whoN">ตั้งค่าโปรไฟล์</span></a>
+</div>
+</header>
+
+<main>
+<style>
+main{max-width:1120px;margin:0 auto;padding:22px 16px 56px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.card h2{font-size:18px;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 16px;cursor:pointer;font-weight:500;text-decoration:none;color:var(--ink);line-height:1.3}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.btn.pri:hover{opacity:.9}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.lbl{font-weight:500;font-size:14px}
+.inp{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px}
+.inp:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.err{color:var(--bad);font-size:13px;min-height:0}
+</style>
+
+<!-- ======================= PAGE 1: PROFILE ======================= -->
+<section id="pg-profile" aria-labelledby="h-profile">
+<style>
+.pf-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:32px;align-items:start;padding-top:8px}
+@media(max-width:820px){.pf-grid{grid-template-columns:minmax(0,1fr);gap:20px}}
+.pf-hero h1{font-size:clamp(28px,4.6vw,44px);line-height:1.2;margin:6px 0 14px}
+.pf-hero h1 em{font-style:normal;color:var(--accent-ink)}
+.pf-hero p{max-width:46ch;color:var(--mut);margin:0 0 22px}
+.uses{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.uses li{display:flex;gap:12px;align-items:flex-start}
+.uses svg{flex:none;margin-top:3px}
+.uses b{display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:440px){.two{grid-template-columns:1fr}}
+.unit{position:relative}.unit span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:13px;pointer-events:none}
+.unit .inp{padding-right:44px}
+.goals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border:0;padding:0;margin:0}
+@media(max-width:520px){.goals{grid-template-columns:1fr}}
+.goals legend{font-weight:500;font-size:14px;margin-bottom:6px;padding:0}
+.goal input{position:absolute;opacity:0}
+.goal span{display:block;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;cursor:pointer;height:100%}
+.goal b{display:block;font-weight:600}
+.goal small{color:var(--mut);font-size:12.5px;line-height:1.4;display:block}
+.goal input:checked+span{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.goal input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.bmi{display:flex;align-items:baseline;gap:10px;background:var(--sunk);border-radius:12px;padding:10px 14px}
+.bmi b{font:600 22px var(--display)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.chk input{margin-top:5px;accent-color:var(--accent)}
+</style>
+<div class="pf-grid">
+<div class="pf-hero">
+<span class="sm mut">ขั้นที่ 1 จาก 3 · ใช้เวลาไม่ถึงนาที</span>
+<h1 id="h-profile">บอกโค้ชสักนิด แล้ว<em>ตรวจท่า</em>จากวิดีโอได้เลย</h1>
+<p>กรอกข้อมูลครั้งเดียว โค้ชจะจำไว้ให้ในการวิเคราะห์ครั้งต่อไป ไม่ต้องกรอกซ้ำ</p>
+<ul class="uses">
+<li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20H20M4 20L15 5"/><path d="M12 20A8 8 0 0 0 9 14"/></svg><div><b>วัดมุมข้อต่อให้</b><span class="mut sm">เข่า ศอก ลำตัว จากวิดีโอที่คุณอัปโหลด</span></div></li>
+<li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg><div><b>บอกว่าทำถูกไหมและแก้ตรงไหน</b><span class="mut sm">นับครั้งและให้คะแนนเป็นรายครั้ง</span></div></li>
+<li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><div><b>ตอบคำถามตามข้อมูลของคุณ</b><span class="mut sm">แชตกับโค้ชได้ โดยใช้น้ำหนัก ส่วนสูง และเป้าหมายที่กรอก</span></div></li>
+</ul>
+</div>
+
+<form class="card" id="pf" novalidate>
+<h2>ข้อมูลของคุณ</h2>
+<div style="display:grid;gap:16px">
+<div class="field"><label for="pName">ชื่อเล่น <span class="mut sm">(ไม่บังคับ)</span></label><input class="inp" id="pName" type="text" maxlength="30" autocomplete="nickname" placeholder="เช่น เอ"></div>
+<div class="two">
+<div class="field"><label for="pW">น้ำหนัก</label><div class="unit"><input class="inp" id="pW" type="number" inputmode="decimal" min="20" max="250" step="0.1" placeholder="60"><span>กก.</span></div><div class="err" id="eW" role="alert"></div></div>
+<div class="field"><label for="pH">ส่วนสูง</label><div class="unit"><input class="inp" id="pH" type="number" inputmode="numeric" min="100" max="230" placeholder="170"><span>ซม.</span></div><div class="err" id="eH" role="alert"></div></div>
+</div>
+<div class="bmi" id="bmiBox" hidden><span class="mut sm">ดัชนีมวลกาย (ค่าอ้างอิงคร่าว ๆ)</span><b id="bmiV">-</b></div>
+<fieldset class="goals"><legend>เป้าหมาย</legend>
+<label class="goal"><input type="radio" name="goal" value="ลดไขมัน"><span><b>ลดไขมัน</b><small>เน้นทำซ้ำสม่ำเสมอ</small></span></label>
+<label class="goal"><input type="radio" name="goal" value="เพิ่มกล้ามเนื้อ"><span><b>เพิ่มกล้ามเนื้อ</b><small>เน้นท่าถูกก่อนเพิ่มแรง</small></span></label>
+<label class="goal"><input type="radio" name="goal" value="สุขภาพทั่วไป"><span><b>สุขภาพทั่วไป</b><small>ขยับให้ถูกท่าและปลอดภัย</small></span></label>
+</fieldset>
+<label class="chk"><input type="checkbox" id="pC" checked><span>ให้โค้ช (แชตบอต) ใช้ข้อมูลนี้ตอบคำถาม <span class="mut sm">ปิดได้ทุกเมื่อ ข้อมูลเก็บในฐานข้อมูลจำลองบนเครื่องนี้</span></span></label>
+<div class="row"><button class="btn pri" type="submit">บันทึกและไปตรวจท่า</button><a class="btn" href="#check">ข้ามไปก่อน</a></div>
+</div>
+</form>
+</div>
+</section>
+
+<!-- ======================= PAGE 2: CHECK ======================= -->
+<section id="pg-check" aria-labelledby="h-check" hidden>
+<style>
+.ck-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.ck-head h1{font-size:clamp(22px,3.4vw,30px)}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:4px 12px;border-radius:99px;background:var(--sunk);color:var(--mut)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.pill.ok i{background:var(--ok)}.pill.err i{background:var(--bad)}
+.ck-grid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+@media(max-width:900px){.ck-grid{grid-template-columns:minmax(0,1fr)}}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--sunk);border-radius:12px;padding:3px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:block;padding:6px 14px;border-radius:9px;cursor:pointer;font-weight:500;font-size:14px;color:var(--mut)}
+.seg input:checked+span{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg input:focus-visible+span{outline:2px solid var(--accent)}
+.stagewrap{position:relative;background:var(--stage);border-radius:14px;overflow:hidden}
+#stage{display:block;width:100%;height:auto;aspect-ratio:4/3}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#B8C3D9;border:2px dashed #3A4864;border-radius:14px;margin:10px}
+.drop.on{border-color:var(--accent);background:rgba(255,123,87,.08)}
+.drop b{display:block;font:600 20px var(--display);color:#EEF2FA;margin-bottom:6px}
+.drop span{font-size:14px}
+.bar{height:6px;background:var(--sunk);border-radius:6px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:900px){.tiles{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:520px){.tiles{grid-template-columns:1fr 1fr}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tile span{font-size:13px;color:var(--mut)}
+.tile b{display:block;font:600 28px/1.2 var(--display);font-variant-numeric:tabular-nums}
+.tile.ang b{color:var(--accent-ink)}
+.side{display:grid;gap:12px}
+.hint{display:grid;gap:6px;font-size:13.5px;color:var(--mut);margin:0;padding:0;list-style:none}
+.hint li{display:flex;gap:8px}.hint li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-top:9px}
+.samples{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.strip{margin-top:14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;border-left:4px solid var(--accent)}
+.strip .sc{font:600 36px var(--display);font-variant-numeric:tabular-nums}
+</style>
+<div class="ck-head">
+<div><span class="sm mut">ขั้นที่ 2 จาก 3</span><h1 id="h-check">ตรวจท่าจากวิดีโอ</h1></div>
+<span class="pill" id="modelPill"><i></i><span id="model">กำลังโหลดโมเดลหาจุดข้อต่อ…</span></span>
+</div>
+<div class="ck-grid">
+<div>
+<div class="toolbar">
+<div class="seg" role="radiogroup" aria-label="เลือกท่า">
+<label><input type="radio" name="ex" value="auto" checked><span>อัตโนมัติ</span></label>
+<label><input type="radio" name="ex" value="squat"><span>สควอต</span></label>
+<label><input type="radio" name="ex" value="pushup"><span>วิดพื้น</span></label>
+</div>
+<label class="btn" style="cursor:pointer">เลือกวิดีโอ<input id="file" type="file" accept="video/*" hidden></label>
+<button class="btn acc" id="go" disabled>วิเคราะห์วิดีโอ</button>
+<button class="btn" id="cam">กล้องสด</button>
+<button class="btn" id="stop" disabled>หยุด</button>
+</div>
+<div class="stagewrap" id="stagewrap">
+<canvas id="stage" width="640" height="480" aria-label="ภาพวิดีโอพร้อมโครงกระดูก"></canvas>
+<div class="drop" id="drop"><div><b>ลากวิดีโอมาวางที่นี่</b><span>หรือกด "เลือกวิดีโอ" ด้านบน · ถ่ายด้านข้างให้เห็นทั้งตัว</span></div></div>
+</div>
+<div class="bar"><i id="prog"></i></div>
+<div class="samples"><span class="sm mut">ยังไม่มีวิดีโอ? ลองตัวอย่างจำลอง</span>
+<button class="btn" data-sim="squat-good">สควอต ท่าดี</button>
+<button class="btn" data-sim="squat-bad">สควอต ตื้นและหลังงอ</button>
+<button class="btn" data-sim="pushup-good">วิดพื้น ท่าดี</button>
+<button class="btn" data-sim="pushup-bad">วิดพื้น สะโพกตก</button>
+</div>
+<div class="card strip" id="strip" hidden>
+<div class="row" style="gap:14px"><div class="sc" id="stripScore">0%</div><div><b id="stripV"></b><div class="sm mut" id="stripS"></div></div></div>
+<a class="btn pri" href="#result">ดูผลละเอียดและถามโค้ช</a>
+</div>
+</div>
+<aside class="side">
+<div class="tiles">
+<div class="tile"><span>ท่า</span><b id="sEx">-</b></div>
+<div class="tile"><span>จำนวนครั้ง</span><b id="sRep">0</b></div>
+<div class="tile"><span>ท่าถูก</span><b id="sGood">0</b></div>
+<div class="tile ang"><span>มุมตอนนี้</span><b id="sAng">-</b></div>
+</div>
+<div class="card" style="padding:14px 16px"><h2 style="font-size:15px;margin-bottom:8px">ถ่ายอย่างไรให้แม่น</h2>
+<ul class="hint"><li>ถ่ายจากด้านข้างลำตัว</li><li>เห็นทั้งตัวตั้งแต่ศีรษะถึงเท้า</li><li>วางกล้องนิ่ง แสงพอ</li><li>ทำอย่างน้อย 3 ครั้งต่อคลิป</li></ul></div>
+</aside>
+</div>
+<video id="vid" playsinline muted style="display:none"></video>
+</section>
+
+<!-- ======================= PAGE 3: RESULT ======================= -->
+<section id="pg-result" aria-labelledby="h-result" hidden>
+<style>
+.rs-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.rs-grid{grid-template-columns:minmax(0,1fr)}}
+.sumrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ring{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring div{width:80px;height:80px;border-radius:50%;background:var(--surface);display:grid;place-items:center;text-align:center;line-height:1.1}
+.ring b{font:600 28px var(--display)}.ring span{font-size:11px;color:var(--mut)}
+.issue{border-left:4px solid var(--bad);background:var(--badbg);border-radius:0 10px 10px 0;padding:10px 14px;margin:10px 0}
+.issue.good{border-left-color:var(--ok);background:var(--okbg)}
+.issue.warn{border-left-color:var(--warn);background:var(--warnbg)}
+.issue b{display:block}
+#chart{width:100%;height:170px;display:block;margin-top:14px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
+th,td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--surface)}
+.tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:99px;background:var(--badbg);color:var(--bad);margin:1px}
+.tag.g{background:var(--okbg);color:var(--ok)}
+.empty{text-align:center;padding:36px 16px}
+.empty h2{font-size:20px;margin-bottom:6px}
+.chatcard{position:sticky;top:76px}
+@media(max-width:900px){.chatcard{position:static}}
+#log{height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.msg{max-width:90%;padding:8px 13px;border-radius:14px;white-space:pre-wrap;word-break:break-word}
+.me{align-self:flex-end;background:var(--primary);color:var(--on-primary);border-bottom-right-radius:4px}
+.bot{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
+#qf{display:flex;gap:8px;margin-top:10px}
+#qf .inp{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:4px 12px;font-size:13px;cursor:pointer}
+.chips button:hover{border-color:var(--accent);color:var(--accent-ink)}
+.saved{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--ok);background:var(--okbg);padding:2px 10px;border-radius:99px;margin-top:8px}
+</style>
+<div class="ck-head"><div><span class="sm mut">ขั้นที่ 3 จาก 3</span><h1 id="h-result">ผลและโค้ช</h1></div></div>
+<div class="card empty" id="empty"><h2>ยังไม่มีผลวิเคราะห์</h2><p class="mut" style="margin:0 0 16px">ไปวิเคราะห์วิดีโอหรือลองตัวอย่างจำลองที่หน้าตรวจท่าก่อน ผลจะมาแสดงที่นี่</p><a class="btn pri" href="#check">ไปหน้าตรวจท่า</a></div>
+<div class="rs-grid" id="resBody" hidden>
+<div class="card">
+<div class="sumrow">
+<div class="ring" id="ring"><div><b id="score">0</b><span>% ท่าถูก</span></div></div>
+<div style="flex:1;min-width:200px"><div id="verdict" style="font:600 20px var(--display)"></div><div id="subline" class="sm mut"></div><div class="saved" id="savedChip" hidden>บันทึกลงฐานข้อมูลแล้ว</div></div>
+</div>
+<div id="issues"></div>
+<canvas id="chart" width="640" height="170" aria-label="กราฟมุมหลักตลอดวิดีโอ"></canvas>
+<div class="sm mut">กราฟมุมหลัก (เข่าสำหรับสควอต ศอกสำหรับวิดพื้น) พื้นเขียว = ครั้งที่ถูก พื้นแดง = มีข้อผิด</div>
+<div class="tw"><table id="tbl"></table></div>
+</div>
+<div class="card chatcard">
+<h2>ถามโค้ช</h2>
+<div id="log" aria-live="polite"></div>
+<div class="chips" id="chips"></div>
+<form id="qf"><input class="inp" id="q" type="text" placeholder="พิมพ์คำถาม เช่น ผมทำผิดตรงไหน" aria-label="พิมพ์คำถาม" autocomplete="off"><button class="btn pri" type="submit">ส่ง</button></form>
+<p class="sm mut" style="margin:10px 0 0">โค้ชในเดโมตอบด้วยกฎคำสำคัญ จากผลที่วัดได้ ประวัติในฐานข้อมูลจำลอง และโปรไฟล์ ยังไม่ได้ต่อ LLM จริง</p>
+</div>
+</div>
+</section>
+
+<!-- ======================= PAGE 4: DATA ======================= -->
+<section id="pg-data" aria-labelledby="h-data" hidden>
+<style>
+.dt-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.dt-grid{grid-template-columns:minmax(0,1fr)}}
+.qlog{font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--sunk);border-radius:10px;padding:10px 12px;min-height:48px;overflow-x:auto;white-space:pre}
+.dbt{max-height:340px;overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
+.dbt table{margin:0;font-size:12.5px}.dbt td,.dbt th{white-space:nowrap}
+</style>
+<div class="ck-head"><div><span class="sm mut">ส่วนผู้พัฒนา</span><h1 id="h-data">ฐานข้อมูลจำลอง</h1></div></div>
+<div class="dt-grid">
+<div class="card">
+<div class="row" style="justify-content:space-between">
+<div class="row"><select class="inp" id="tblSel" style="width:auto" aria-label="เลือกตาราง"><option>workout_sessions</option><option>reps</option><option>rep_errors</option><option>profiles</option></select><span class="sm mut" id="tblCount"></span></div>
+<label class="row sm" style="gap:6px"><input type="checkbox" id="autoSave" checked style="accent-color:var(--accent)"> บันทึกผลอัตโนมัติ</label>
+</div>
+<div class="dbt"><table id="dbTable"></table></div>
+<div class="row" style="margin-top:12px"><button class="btn" id="seed">เติมข้อมูลตัวอย่าง 4 ครั้ง</button><button class="btn" id="wipe">ล้างฐานข้อมูล</button></div>
+</div>
+<div style="display:grid;gap:16px">
+<div class="card"><h2>คำสั่งล่าสุดที่ส่งไปฐานข้อมูล</h2><div class="qlog" id="qlog">ยังไม่มีคำสั่ง</div>
+<p class="sm mut" style="margin:10px 0 0">ตาราง/คอลัมน์ตรงกับแบบที่ออกแบบไว้สำหรับ Supabase เปลี่ยนไปใช้ของจริงภายหลังได้ ฐานข้อมูลจำลองนี้อยู่ในเบราว์เซอร์ ถ้าเบราว์เซอร์ไม่ให้เก็บ ข้อมูลจะอยู่แค่ตอนเปิดหน้านี้</p></div>
+<div class="card"><h2>ข้อจำกัดของเดโม</h2>
+<ul class="hint" style="gap:8px">
+<li>เกณฑ์ตรวจ (เช่น มุมเข่าไม่เกิน 110°) เป็นกฎทั่วไป ยังไม่ได้ตรวจกับผู้เชี่ยวชาญหรือชุดข้อมูลจริง</li>
+<li>ใช้ภาพ 2 มิติ เหมาะกับวิดีโอมุมด้านข้าง ถ่ายจากด้านหน้าจะตรวจบางข้อผิดไม่ได้</li>
+<li>ไม่ใช่คำแนะนำทางการแพทย์ ถ้ามีอาการเจ็บให้หยุดและปรึกษาผู้เชี่ยวชาญ</li>
+</ul></div>
+</div>
+</div>
+</section>
+</main>
+
+<script>
+/* FormCheck analyzer: pure logic (no DOM). Works in browser and Node. */
+var FC = (function () {
+  var IDX = { LS: 11, RS: 12, LE: 13, RE: 14, LW: 15, RW: 16, LH: 23, RH: 24, LK: 25, RK: 26, LA: 27, RA: 28 };
+
+  var CFG = {
+    squat: { start: 150, top: 160, count: 135, depthOK: 110, leanMax: 55, minDur: 1.0, label: 'สควอต' },
+    pushup: { start: 150, top: 160, count: 135, depthOK: 100, bodyMin: 155, minDur: 0.8, label: 'วิดพื้น' }
+  };
+
+  var INFO = {
+    shallow: {
+      squat: { label: 'ย่อไม่ลึกพอ', tip: 'ย่อให้สะโพกลงใกล้ระดับเข่า (มุมเข่าราว 90–110°) ถ้าข้อเท้าตึงให้ยืนกว้างขึ้นเล็กน้อยและเปิดปลายเท้าออกเล็กน้อย' },
+      pushup: { label: 'ลงไม่ลึกพอ', tip: 'ลงจนศอกงอราว 90° และหน้าอกใกล้พื้น แล้วดันขึ้นจนแขนเหยียดเกือบสุด' }
+    },
+    lean: {
+      squat: { label: 'ลำตัวโน้มไปข้างหน้ามากเกินไป', tip: 'เชิดอกขึ้น มองตรงไปข้างหน้า ดันสะโพกไปด้านหลังพร้อมย่อ และให้น้ำหนักอยู่กลางเท้า' }
+    },
+    sag: {
+      pushup: { label: 'ลำตัวไม่เป็นเส้นตรง (สะโพกตกหรือยกสูง)', tip: 'เกร็งหน้าท้องและก้น ให้ไหล่–สะโพก–ข้อเท้าอยู่แนวเส้นตรง ถ้ายังทำไม่ไหวให้ฝึกแบบคุกเข่าก่อน' }
+    },
+    fast: {
+      squat: { label: 'เร็วเกินไป', tip: 'ลงช้า ๆ ประมาณ 2 วินาที หยุดสั้น ๆ ข้างล่าง แล้วค่อยดันขึ้น เพื่อคุมการเคลื่อนไหวได้ดีขึ้น' },
+      pushup: { label: 'เร็วเกินไป', tip: 'ลงช้า ๆ ประมาณ 2 วินาที แล้วดันขึ้นอย่างนิ่ม ๆ อย่าเด้งตัว' }
+    }
+  };
+
+  function ang(a, b, c, asp) {
+    var v1x = (a.x - b.x) * asp, v1y = a.y - b.y, v2x = (c.x - b.x) * asp, v2y = c.y - b.y;
+    var d = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y);
+    if (d < 1e-9) return NaN;
+    var cs = (v1x * v2x + v1y * v2y) / d;
+    cs = Math.max(-1, Math.min(1, cs));
+    return Math.acos(cs) * 180 / Math.PI;
+  }
+  function lean(top, bottom, asp) {
+    var dx = (top.x - bottom.x) * asp, dy = bottom.y - top.y;
+    return Math.abs(Math.atan2(dx, dy)) * 180 / Math.PI;
+  }
+  function vis(p) { return p && p.visibility != null ? p.visibility : 1; }
+
+  function RepAnalyzer(opts) {
+    opts = opts || {};
+    this.aspect = opts.aspect || 1;
+    this.mode = opts.exercise || 'auto';
+    this.reset();
+  }
+  RepAnalyzer.prototype.reset = function () {
+    this.reps = []; this.series = []; this.cur = null; this.ema = null;
+    this.valid = 0; this.invalid = 0;
+    this.votes = { squat: 0, pushup: 0 }; this.locked = null;
+    this.live = { v: NaN, exercise: this.mode === 'auto' ? null : this.mode };
+  };
+  RepAnalyzer.prototype.exercise = function () {
+    if (this.mode !== 'auto') return this.mode;
+    if (this.locked) return this.locked;
+    return this.votes.pushup > this.votes.squat ? 'pushup' : 'squat';
+  };
+  RepAnalyzer.prototype._pick = function (lm) {
+    var L = ['LS', 'LE', 'LW', 'LH', 'LK', 'LA'], R = ['RS', 'RE', 'RW', 'RH', 'RK', 'RA'], sl = 0, sr = 0, i;
+    for (i = 0; i < 6; i++) { sl += vis(lm[IDX[L[i]]]); sr += vis(lm[IDX[R[i]]]); }
+    var s = sl >= sr ? 'L' : 'R';
+    var g = function (n) { return lm[IDX[s + n]]; };
+    return { S: g('S'), E: g('E'), W: g('W'), H: g('H'), K: g('K'), A: g('A') };
+  };
+  RepAnalyzer.prototype.update = function (lm, t) {
+    var asp = this.aspect;
+    if (!lm || lm.length < 29) { this.invalid++; this.live.v = NaN; return null; }
+    var p = this._pick(lm);
+    if (this.mode === 'auto' && !this.locked) {
+      if (vis(p.S) > 0.5 && vis(p.A) > 0.5) {
+        var dx = Math.abs((p.S.x - p.A.x) * asp), dy = Math.abs(p.S.y - p.A.y);
+        if (dy < 0.5 * dx) this.votes.pushup++; else this.votes.squat++;
+        if (this.votes.pushup + this.votes.squat >= 20) this.locked = this.votes.pushup > this.votes.squat ? 'pushup' : 'squat';
+      }
+    }
+    var ex = this.exercise(), cfg = CFG[ex];
+    this.live.exercise = ex;
+    var need = ex === 'squat' ? [p.S, p.H, p.K, p.A] : [p.S, p.E, p.W, p.H, p.A];
+    for (var i = 0; i < need.length; i++) if (vis(need[i]) < 0.5) { this.invalid++; this.live.v = NaN; return null; }
+    var main, aux;
+    if (ex === 'squat') { main = ang(p.H, p.K, p.A, asp); aux = lean(p.S, p.H, asp); }
+    else { main = ang(p.S, p.E, p.W, asp); aux = ang(p.S, p.H, p.A, asp); }
+    if (isNaN(main) || isNaN(aux)) { this.invalid++; return null; }
+    this.valid++;
+    this.ema = this.ema == null ? main : 0.5 * this.ema + 0.5 * main;
+    var v = this.ema;
+    this.live.v = v;
+    this.series.push({ t: t, v: v });
+    if (!this.cur) {
+      if (v < cfg.start) this.cur = { t0: t, min: v, aux: aux };
+    } else {
+      var c = this.cur;
+      if (v < c.min) c.min = v;
+      if (ex === 'squat') c.aux = Math.max(c.aux, aux); else c.aux = Math.min(c.aux, aux);
+      if (v > cfg.top) { this._finish(ex, t); }
+    }
+    return { exercise: ex, angle: v };
+  };
+  RepAnalyzer.prototype._finish = function (ex, t) {
+    var c = this.cur, cfg = CFG[ex]; this.cur = null;
+    if (c.min >= cfg.count) return;
+    var dur = t - c.t0, errors = [];
+    if (c.min > cfg.depthOK) errors.push('shallow');
+    if (ex === 'squat' && c.aux > cfg.leanMax) errors.push('lean');
+    if (ex === 'pushup' && c.aux < cfg.bodyMin) errors.push('sag');
+    if (dur < cfg.minDur) errors.push('fast');
+    this.reps.push({ n: this.reps.length + 1, t0: c.t0, t1: t, min: c.min, aux: c.aux, dur: dur, errors: errors, ok: errors.length === 0 });
+  };
+  RepAnalyzer.prototype.summary = function () {
+    var ex = this.exercise(), reps = this.reps, good = 0, counts = {}, sumMin = 0, i, k;
+    for (i = 0; i < reps.length; i++) {
+      if (reps[i].ok) good++;
+      sumMin += reps[i].min;
+      for (k = 0; k < reps[i].errors.length; k++) counts[reps[i].errors[k]] = (counts[reps[i].errors[k]] || 0) + 1;
+    }
+    var issues = Object.keys(counts).map(function (code) {
+      var inf = INFO[code][ex];
+      return { code: code, count: counts[code], label: inf.label, tip: inf.tip };
+    }).sort(function (a, b) { return b.count - a.count; });
+    var tot = this.valid + this.invalid;
+    return {
+      exercise: ex, label: CFG[ex].label, total: reps.length, good: good,
+      score: reps.length ? Math.round(100 * good / reps.length) : 0,
+      avgMin: reps.length ? sumMin / reps.length : NaN,
+      issues: issues, validRatio: tot ? this.valid / tot : 0
+    };
+  };
+
+  /* ---------- synthetic skeleton generator (for demo + tests) ---------- */
+  function blank() { var a = [], i; for (i = 0; i < 33; i++) a.push({ x: 0.5, y: 0.5, z: 0, visibility: 0 }); return a; }
+  function rot(vx, vy, deg) { var r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [vx * c - vy * s, vx * s + vy * c]; }
+  function put(lm, name, x, y, v) { lm[IDX[name]] = { x: x, y: y, z: 0, visibility: v }; }
+
+  function squatPose(theta, leanDeg) {
+    var lm = blank(), A = { x: 0.45, y: 0.9 }, s = 0.3, L1 = 0.2, L2 = 0.2, L3 = 0.26;
+    var K = { x: A.x + L1 * Math.sin(s), y: A.y - L1 * Math.cos(s) };
+    var n = Math.hypot(A.x - K.x, A.y - K.y), v1 = [(A.x - K.x) / n, (A.y - K.y) / n];
+    var v2 = rot(v1[0], v1[1], theta);
+    var H = { x: K.x + L2 * v2[0], y: K.y + L2 * v2[1] };
+    var lr = leanDeg * Math.PI / 180;
+    var S = { x: H.x + L3 * Math.sin(lr), y: H.y - L3 * Math.cos(lr) };
+    var pts = { S: S, H: H, K: K, A: A };
+    ['S', 'H', 'K', 'A'].forEach(function (n2) { put(lm, 'L' + n2, pts[n2].x, pts[n2].y, 0.98); put(lm, 'R' + n2, pts[n2].x + 0.015, pts[n2].y, 0.8); });
+    var E = { x: S.x + 0.12, y: S.y + 0.1 }, W = { x: S.x + 0.2, y: S.y + 0.02 };
+    put(lm, 'LE', E.x, E.y, 0.9); put(lm, 'LW', W.x, W.y, 0.9); put(lm, 'RE', E.x, E.y, 0.7); put(lm, 'RW', W.x, W.y, 0.7);
+    return lm;
+  }
+  function pushupPose(theta, bodyDeg) {
+    var lm = blank(), W = { x: 0.78, y: 0.86 }, t = 0.1, Lf = 0.12, Lu = 0.12;
+    var E = { x: W.x - Lf * Math.sin(t), y: W.y - Lf * Math.cos(t) };
+    var n = Math.hypot(W.x - E.x, W.y - E.y), v1 = [(W.x - E.x) / n, (W.y - E.y) / n];
+    var v2 = rot(v1[0], v1[1], theta);
+    var S = { x: E.x + Lu * v2[0], y: E.y + Lu * v2[1] };
+    var A = { x: 0.08, y: 0.88 };
+    var mx = (S.x + A.x) / 2, my = (S.y + A.y) / 2, dx = A.x - S.x, dy = A.y - S.y, d = Math.hypot(dx, dy);
+    var h = (d / 2) / Math.tan((bodyDeg * Math.PI / 180) / 2);
+    var px = -dy / d, py = dx / d; if (py < 0) { px = -px; py = -py; }
+    var H = { x: mx + h * px, y: my + h * py };
+    var pts = { S: S, E: E, W: W, H: H, A: A, K: { x: (H.x + A.x) / 2, y: (H.y + A.y) / 2 } };
+    ['S', 'E', 'W', 'H', 'K', 'A'].forEach(function (n2) { put(lm, 'L' + n2, pts[n2].x, pts[n2].y, 0.98); put(lm, 'R' + n2, pts[n2].x + 0.015, pts[n2].y, 0.8); });
+    return lm;
+  }
+  function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+
+  /* kind: 'squat' | 'pushup'; o: {reps, depth, lean, body, dur, fps, seed} */
+  function synth(kind, o) {
+    o = o || {};
+    var reps = o.reps || 5, fps = o.fps || 15, dur = o.dur || 2.4, rnd = rng(o.seed || 7);
+    var top = 176, depth = o.depth || (kind === 'squat' ? 92 : 85);
+    var leanV = o.lean != null ? o.lean : 35, bodyV = o.body != null ? o.body : 176;
+    var frames = [], t = 0, dt = 1 / fps, i, r, n;
+    function add(theta, ph) {
+      var th = theta + (rnd() - 0.5) * 2;
+      var lm;
+      if (kind === 'squat') {
+        var l = leanV * ph + 8 * (1 - ph);
+        lm = squatPose(th, l + (rnd() - 0.5));
+      } else {
+        var b = 178 - (178 - bodyV) * ph;
+        lm = pushupPose(th, b + (rnd() - 0.5));
+      }
+      frames.push({ t: t, lm: lm }); t += dt;
+    }
+    for (i = 0, n = Math.round(0.8 * fps); i < n; i++) add(top, 0);
+    for (r = 0; r < reps; r++) {
+      n = Math.round(dur * fps);
+      for (i = 0; i < n; i++) {
+        var u = i / (n - 1), ph = 0.5 - 0.5 * Math.cos(2 * Math.PI * u);
+        add(top - (top - depth) * ph, ph);
+      }
+      for (i = 0, n = Math.round(0.5 * fps); i < n; i++) add(top, 0);
+    }
+    return frames;
+  }
+
+  return { RepAnalyzer: RepAnalyzer, synth: synth, CFG: CFG, INFO: INFO, IDX: IDX, ang: ang };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = FC;
+
+</script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+
+/* ---------- simulated database (same shape as the Supabase design) ---------- */
+const DB = (() => {
+  const KEY = 'fc_db_v1', logs = []; let mem = null;
+  const empty = () => ({ seq: { profiles: 0, workout_sessions: 0, reps: 0, rep_errors: 0 }, profiles: [], workout_sessions: [], reps: [], rep_errors: [] });
+  const load = () => { if (mem) return mem; try { const t = localStorage.getItem(KEY); mem = t ? JSON.parse(t) : empty(); } catch (e) { mem = empty(); } return mem; };
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} };
+  const log = (sql) => { logs.unshift(sql); if (logs.length > 6) logs.pop(); $('qlog').textContent = logs.join('\n'); renderTable(); };
+  const insert = (t, row) => { const d = load(); row = Object.assign({ id: ++d.seq[t] }, row); d[t].push(row); return row; };
+  return {
+    all: () => load(), log,
+    getProfile: () => load().profiles[0] || null,
+    saveProfile(p) {
+      const d = load(); let r = d.profiles[0];
+      if (r) { Object.assign(r, p); persist(); log(`UPDATE profiles SET weight_kg=${p.weight_kg || 'null'}, height_cm=${p.height_cm || 'null'}, consent_llm=${p.consent_llm} WHERE id=${r.id}`); }
+      else { insert('profiles', p); persist(); log('INSERT INTO profiles (display_name, weight_kg, height_cm, goal, consent_llm) VALUES (...)'); }
+    },
+    saveSession(s, an, source, createdAt) {
+      const sess = insert('workout_sessions', { user_id: 1, created_at: createdAt || new Date().toISOString(), source, exercise: s.exercise, total_reps: s.total, good_reps: s.good, score: s.score, avg_min_angle: Math.round(s.avgMin) || null, valid_ratio: +s.validRatio.toFixed(2) });
+      let nr = 0, ne = 0;
+      an.reps.forEach(r => {
+        const rp = insert('reps', { session_id: sess.id, rep_number: r.n, min_angle: Math.round(r.min), aux_angle: Math.round(r.aux), duration_sec: +r.dur.toFixed(1), is_ok: r.ok }); nr++;
+        r.errors.forEach(c => { insert('rep_errors', { rep_id: rp.id, error_code: c }); ne++; });
+      });
+      persist(); log(`INSERT workout_sessions (id=${sess.id}) + reps x${nr} + rep_errors x${ne}`);
+      return sess;
+    },
+    wipe() { mem = empty(); persist(); log('DELETE FROM workout_sessions, reps, rep_errors, profiles'); }
+  };
+})();
+function renderTable() {
+  const t = $('tblSel'); if (!t) return;
+  const rows = DB.all()[t.value].slice().reverse(), tb = $('dbTable');
+  $('tblCount').textContent = rows.length + ' แถว';
+  if (!rows.length) { tb.innerHTML = '<tr><td class="sm mut">ยังไม่มีข้อมูล</td></tr>'; return; }
+  const cols = Object.keys(rows[0]);
+  const fmt = (c, v) => c === 'created_at' ? new Date(v).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' + new Date(v).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : String(v);
+  tb.innerHTML = '<tr>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr>' + rows.slice(0, 30).map(r => '<tr>' + cols.map(c => '<td>' + fmt(c, r[c]) + '</td>').join('') + '</tr>').join('');
+}
+
+/* ---------- routing: #profile #check #result #data ---------- */
+const PAGES = ['profile', 'check', 'result', 'data'];
+function route() {
+  let h = (location.hash || '').slice(1);
+  if (!PAGES.includes(h)) h = DB.getProfile() ? 'check' : 'profile';
+  PAGES.forEach(p => { $('pg-' + p).hidden = p !== h; });
+  document.querySelectorAll('nav.steps a').forEach(a => { if (a.dataset.p === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (h === 'result') renderResultPage();
+  if (h === 'data') renderTable();
+  window.scrollTo(0, 0);
+}
+const go = (p) => { if (location.hash === '#' + p) route(); else location.hash = p; };
+window.addEventListener('hashchange', route);
+
+/* ---------- canvas / state ---------- */
+const stage = $('stage'), ctx = stage.getContext('2d'), vid = $('vid');
+let landmarker = null, an = null, running = false, stream = null, simRaf = 0, camRaf = 0, lastSummary = null;
+const exVal = () => document.querySelector('input[name="ex"]:checked').value;
+
+function setModel(t, kind) { $('model').textContent = t; $('modelPill').className = 'pill' + (kind ? ' ' + kind : ''); }
+function setBusy(b) { running = b; $('stop').disabled = !b; $('go').disabled = b || !vid.src || !landmarker; $('cam').disabled = b; $('file').disabled = b; document.querySelectorAll('[data-sim]').forEach(x => x.disabled = b); }
+function hideDrop() { $('drop').hidden = true; }
+
+/* ---------- load MediaPipe (may fail in restricted viewers) ---------- */
+(async function loadModel() {
+  try {
+    const V = '0.10.14', base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + V;
+    const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
+    const mod = await withTimeout(import(base + '/vision_bundle.mjs'), 20000);
+    const fileset = await withTimeout(mod.FilesetResolver.forVisionTasks(base + '/wasm'), 20000);
+    const url = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+    const mk = (delegate) => mod.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: url, delegate }, runningMode: 'IMAGE', numPoses: 1 });
+    try { landmarker = await withTimeout(mk('GPU'), 30000); } catch (e) { landmarker = await withTimeout(mk('CPU'), 30000); }
+    setModel('โมเดลพร้อมใช้งาน (MediaPipe Pose)', 'ok'); setBusy(false);
+  } catch (e) {
+    console.warn(e);
+    setModel('โหลดโมเดลไม่ได้ในหน้านี้ ใช้ตัวอย่างจำลองได้ (วิดีโอจริงต้องเปิดไฟล์จากเครื่องที่ออนไลน์)', 'err');
+  }
+})();
+
+/* ---------- drawing ---------- */
+const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+function drawSkeleton(lm, r, color) {
+  if (!lm) return;
+  ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = color;
+  for (const [a, b] of CONN) {
+    const p = lm[a], q = lm[b];
+    if (!p || !q || (p.visibility ?? 1) < 0.4 || (q.visibility ?? 1) < 0.4) continue;
+    ctx.beginPath(); ctx.moveTo(r.x + p.x * r.w, r.y + p.y * r.h); ctx.lineTo(r.x + q.x * r.w, r.y + q.y * r.h); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff';
+  for (const i of [11,12,13,14,15,16,23,24,25,26,27,28]) {
+    const p = lm[i]; if (!p || (p.visibility ?? 1) < 0.4) continue;
+    ctx.beginPath(); ctx.arc(r.x + p.x * r.w, r.y + p.y * r.h, 5, 0, 7); ctx.fill();
+  }
+}
+function hud(lm, r) {
+  const v = an.live.v;
+  if (!lm || isNaN(v)) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(10, 10, 270, 32); ctx.fillStyle = '#FFD37A'; ctx.font = '16px sans-serif'; ctx.fillText('มองไม่เห็นจุดข้อต่อ: ประเมินไม่ได้', 18, 32); return; }
+  const p = an._pick(lm), pt = an.live.exercise === 'pushup' ? p.E : p.K;
+  ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#FFB199';
+  ctx.fillText(Math.round(v) + '°', r.x + pt.x * r.w + 12, r.y + pt.y * r.h - 8);
+}
+function updateStats() {
+  const s = an.summary();
+  $('sEx').textContent = an.live.exercise ? FC.CFG[an.live.exercise].label : '-';
+  $('sRep').textContent = s.total; $('sGood').textContent = s.good;
+  $('sAng').textContent = isNaN(an.live.v) ? '-' : Math.round(an.live.v) + '°';
+}
+function sizeCanvas(w, h) { stage.width = w; stage.height = h; stage.style.aspectRatio = w + '/' + h; }
+function drawVideoFrame(pts) {
+  ctx.drawImage(vid, 0, 0, stage.width, stage.height);
+  const r = { x: 0, y: 0, w: stage.width, h: stage.height };
+  drawSkeleton(pts, r, an.cur ? '#FFB020' : '#2FE0C0'); hud(pts, r); updateStats();
+}
+function drawSim(lm) {
+  const W = stage.width, H = stage.height, r = { x: (W - H) / 2, y: 0, w: H, h: H };
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1B2A3A'); g.addColorStop(1, '#0B111C');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#3B4D66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, H * 0.92); ctx.lineTo(W, H * 0.92); ctx.stroke();
+  drawSkeleton(lm, r, an.cur ? '#FFB020' : '#2FE0C0'); hud(lm, r); updateStats();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = '13px sans-serif'; ctx.fillText('ข้อมูลโครงกระดูกจำลอง (ไม่ใช่วิดีโอจริง)', 12, H - 10);
+}
+function blankStage() { ctx.fillStyle = '#0B111C'; ctx.fillRect(0, 0, stage.width, stage.height); }
+blankStage();
+
+/* ---------- runs ---------- */
+function resetResult() { lastSummary = null; $('strip').hidden = true; }
+function stopAll() {
+  cancelAnimationFrame(simRaf); cancelAnimationFrame(camRaf);
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; }
+  running = false;
+}
+function finish() { setBusy(false); $('prog').style.width = '100%'; showResult(); }
+$('stop').onclick = () => { const was = running; stopAll(); setBusy(false); if (was && an) showResult(); };
+
+function loadFile(f) {
+  if (!f || !f.type.startsWith('video/')) { if (f) setModel('ไฟล์นี้ไม่ใช่วิดีโอ เลือกไฟล์ .mp4 .mov หรือ .webm', 'err'); return; }
+  stopAll(); resetResult(); if (vid.src) URL.revokeObjectURL(vid.src);
+  vid.srcObject = null; vid.src = URL.createObjectURL(f); hideDrop();
+  vid.onloadeddata = () => {
+    const a = vid.videoWidth / vid.videoHeight, w = Math.min(720, vid.videoWidth);
+    sizeCanvas(w, Math.round(w / a)); vid.currentTime = 0.01;
+    setTimeout(() => { ctx.drawImage(vid, 0, 0, stage.width, stage.height); }, 150);
+    setBusy(false);
+    if (!landmarker) setModel('เลือกวิดีโอแล้ว แต่โมเดลยังไม่พร้อม (เปิดไฟล์นี้จากเครื่องที่ออนไลน์)', 'err');
+  };
+}
+$('file').onchange = (e) => loadFile(e.target.files[0]);
+const sw = $('stagewrap');
+['dragenter', 'dragover'].forEach(ev => sw.addEventListener(ev, (e) => { e.preventDefault(); $('drop').classList.add('on'); }));
+['dragleave', 'drop'].forEach(ev => sw.addEventListener(ev, (e) => { e.preventDefault(); $('drop').classList.remove('on'); }));
+sw.addEventListener('drop', (e) => loadFile(e.dataTransfer.files[0]));
+
+function seek(t) {
+  return new Promise((res) => {
+    if (Math.abs(vid.currentTime - t) < 1e-3) return res();
+    const to = setTimeout(res, 3000);
+    vid.onseeked = () => { clearTimeout(to); res(); };
+    vid.currentTime = t;
+  });
+}
+$('go').onclick = async () => {
+  if (!landmarker || !vid.src) return;
+  stopAll(); setBusy(true); resetResult();
+  await landmarker.setOptions({ runningMode: 'IMAGE' });
+  an = new FC.RepAnalyzer({ aspect: vid.videoWidth / vid.videoHeight, exercise: exVal() }); an.source = 'upload';
+  const fps = 12, n = Math.floor(vid.duration * fps);
+  for (let i = 0; i <= n && running; i++) {
+    const t = Math.min(i / fps, vid.duration - 0.001);
+    await seek(t);
+    const res = landmarker.detect(vid), pts = res.landmarks && res.landmarks[0];
+    an.update(pts, i / fps); drawVideoFrame(pts);
+    $('prog').style.width = (100 * i / n) + '%';
+    if (i % 2 === 0) await new Promise(r => setTimeout(r, 0));
+  }
+  if (running) finish();
+};
+
+$('cam').onclick = async () => {
+  if (!landmarker) { setModel('ต้องโหลดโมเดลให้เสร็จก่อนจึงใช้กล้องสดได้', 'err'); return; }
+  try {
+    stopAll(); resetResult(); hideDrop();
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false });
+    vid.src = ''; vid.srcObject = stream; await vid.play();
+    await landmarker.setOptions({ runningMode: 'VIDEO' });
+    sizeCanvas(vid.videoWidth || 640, vid.videoHeight || 480);
+    an = new FC.RepAnalyzer({ aspect: stage.width / stage.height, exercise: exVal() }); an.source = 'live';
+    setBusy(true);
+    let last = -1;
+    const loop = () => {
+      if (!running) return;
+      if (vid.currentTime !== last) {
+        last = vid.currentTime; const now = performance.now();
+        const res = landmarker.detectForVideo(vid, now), pts = res.landmarks && res.landmarks[0];
+        an.update(pts, now / 1000); drawVideoFrame(pts);
+      }
+      camRaf = requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (e) { setBusy(false); setModel('เปิดกล้องไม่ได้: ' + (e.message || e), 'err'); }
+};
+
+const SIMS = {
+  'squat-good': ['squat', { reps: 5, depth: 90, lean: 35 }],
+  'squat-bad': ['squat', { reps: 5, depth: 128, lean: 66, seed: 3 }],
+  'pushup-good': ['pushup', { reps: 6, depth: 88, body: 176 }],
+  'pushup-bad': ['pushup', { reps: 5, depth: 118, body: 140, seed: 5 }]
+};
+document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
+  stopAll(); setBusy(true); resetResult(); hideDrop(); sizeCanvas(640, 480);
+  const [kind, o] = SIMS[b.dataset.sim], frames = FC.synth(kind, o);
+  an = new FC.RepAnalyzer({ aspect: 1, exercise: 'auto' }); an.source = 'demo';
+  let i = 0;
+  const step = () => {
+    if (!running) return;
+    const f = frames[i++]; an.update(f.lm, f.t); drawSim(f.lm);
+    $('prog').style.width = (100 * i / frames.length) + '%';
+    if (i >= frames.length) return finish();
+    simRaf = requestAnimationFrame(step);
+  };
+  step();
+});
+
+/* ---------- result ---------- */
+let justSaved = null;
+function showResult() {
+  const s = an.summary(); lastSummary = s;
+  justSaved = null;
+  if (s.total && $('autoSave').checked && !an.saved) { justSaved = DB.saveSession(s, an, an.source || 'upload'); an.saved = true; }
+  $('strip').hidden = false;
+  $('stripScore').textContent = s.total ? s.score + '%' : '-';
+  $('stripV').textContent = verdictText(s);
+  $('stripS').textContent = s.total ? `ทำ ${s.total} ครั้ง ถูก ${s.good} ครั้ง` : 'ลองถ่ายด้านข้างให้เห็นทั้งตัว';
+  bot(s.total ? `วิเคราะห์เสร็จแล้ว: ${s.label} ${s.total} ครั้ง ถูก ${s.good} ครั้ง (${s.score}%) ถามเพิ่มได้เลย เช่น "ผมทำผิดตรงไหน" หรือ "ดีขึ้นไหมเทียบครั้งก่อน"` : 'วิเคราะห์เสร็จแล้ว แต่ยังนับครั้งไม่ได้ ลองดูเคล็ดลับการถ่ายวิดีโอที่หน้าตรวจท่า');
+}
+const verdictText = (s) => !s.total ? 'ตรวจไม่พบการทำซ้ำที่สมบูรณ์' : s.score >= 80 ? 'ท่า' + s.label + 'โดยรวมดี' : s.score >= 50 ? 'ท่า' + s.label + 'พอใช้ ควรปรับบางจุด' : 'ท่า' + s.label + 'ควรปรับ';
+function renderResultPage() {
+  const s = lastSummary;
+  $('empty').hidden = !!s; $('resBody').hidden = !s;
+  if (!s) return;
+  const col = s.score >= 80 ? 'var(--ok)' : s.score >= 50 ? 'var(--warn)' : 'var(--bad)';
+  $('ring').style.background = `conic-gradient(${col} ${s.score * 3.6}deg, var(--sunk) 0)`;
+  $('score').textContent = s.score;
+  $('verdict').textContent = verdictText(s);
+  $('savedChip').hidden = !justSaved; if (justSaved) $('savedChip').textContent = 'บันทึกลงฐานข้อมูลแล้ว (session #' + justSaved.id + ')';
+  const sub = $('subline'), box = $('issues'); box.innerHTML = '';
+  sub.textContent = s.total ? `ทำ ${s.total} ครั้ง ถูก ${s.good} ครั้ง · มุมต่ำสุดเฉลี่ย ${Math.round(s.avgMin)}° · ตรวจจุดข้อต่อได้ ${Math.round(s.validRatio * 100)}% ของเฟรม` : 'ตรวจจุดข้อต่อได้ ' + Math.round(s.validRatio * 100) + '% ของเฟรม ลองถ่ายด้านข้างให้เห็นทั้งตัว หรือเลือกท่าเองแทนอัตโนมัติ';
+  if (s.total) {
+    if (!s.issues.length) box.innerHTML = '<div class="issue good"><b>ไม่พบข้อผิดที่ระบบตรวจได้</b>รักษาจังหวะและท่านี้ต่อไป</div>';
+    s.issues.forEach(it => { const d = document.createElement('div'); d.className = 'issue'; d.innerHTML = '<b></b><span></span>'; d.firstChild.textContent = `${it.label} (${it.count}/${s.total} ครั้ง)`; d.lastChild.textContent = 'วิธีแก้: ' + it.tip; box.appendChild(d); });
+  }
+  if (s.validRatio < 0.6) { const w = document.createElement('div'); w.className = 'issue warn'; w.textContent = 'ตรวจจุดข้อต่อได้น้อย ผลอาจไม่แม่น ลองปรับมุมกล้อง แสง และให้เห็นทั้งตัว'; box.appendChild(w); }
+  const auxName = s.exercise === 'squat' ? 'เอนตัวสูงสุด' : 'แนวลำตัวต่ำสุด';
+  const tb = $('tbl'); tb.innerHTML = `<tr><th>ครั้ง</th><th>มุมต่ำสุด</th><th>${auxName}</th><th>เวลา (วินาที)</th><th>ผล</th></tr>`;
+  an.reps.forEach(r => {
+    const tr = document.createElement('tr');
+    const res = r.ok ? '<span class="tag g">ถูก</span>' : r.errors.map(c => `<span class="tag">${FC.INFO[c][s.exercise].label}</span>`).join('');
+    tr.innerHTML = `<td>${r.n}</td><td>${Math.round(r.min)}°</td><td>${Math.round(r.aux)}°</td><td>${r.dur.toFixed(1)}</td><td>${res}</td>`;
+    tb.appendChild(tr);
+  });
+  drawChart(s);
+}
+function drawChart(s) {
+  const c = $('chart'), dpr = window.devicePixelRatio || 1, W = c.clientWidth || 640, H = 170;
+  c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const ser = an.series; if (ser.length < 2) return;
+  const cs = getComputedStyle(document.documentElement), tok = (n) => cs.getPropertyValue(n).trim();
+  const t0 = ser[0].t, t1 = ser[ser.length - 1].t, lo = 50, hi = 185, padL = 36, padB = 20;
+  const X = t => padL + (t - t0) / (t1 - t0 || 1) * (W - padL - 6), Y = v => 6 + (hi - v) / (hi - lo) * (H - padB - 6);
+  an.reps.forEach(r => { g.fillStyle = r.ok ? 'rgba(46,160,100,.18)' : 'rgba(210,70,60,.2)'; g.fillRect(X(r.t0), 6, X(r.t1) - X(r.t0), H - padB - 6); });
+  g.strokeStyle = tok('--line'); g.fillStyle = tok('--mut'); g.font = '11px sans-serif'; g.lineWidth = 1;
+  [60, 90, 120, 150, 180].forEach(v => { g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(W - 6, Y(v)); g.stroke(); g.fillText(v + '°', 2, Y(v) + 4); });
+  const thr = FC.CFG[s.exercise].depthOK; g.setLineDash([5, 4]); g.strokeStyle = tok('--accent'); g.beginPath(); g.moveTo(padL, Y(thr)); g.lineTo(W - 6, Y(thr)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = tok('--accent-ink'); g.fillText('เป้าหมายความลึก ' + thr + '°', padL + 6, Y(thr) - 4);
+  g.strokeStyle = tok('--chart'); g.lineWidth = 2; g.beginPath();
+  ser.forEach((p, i) => { i ? g.lineTo(X(p.t), Y(p.v)) : g.moveTo(X(p.t), Y(p.v)); }); g.stroke();
+  g.fillStyle = tok('--mut'); g.fillText('เวลา (วินาที) 0 ถึง ' + t1.toFixed(1), padL, H - 4);
+}
+window.addEventListener('resize', () => { if (!$('pg-result').hidden && lastSummary) drawChart(lastSummary); });
+
+/* ---------- profile page ---------- */
+const goalVal = () => { const r = document.querySelector('input[name="goal"]:checked'); return r ? r.value : ''; };
+function updateWho() {
+  const r = DB.getProfile(), n = r && r.display_name;
+  $('whoN').textContent = n || (r ? 'โปรไฟล์ของฉัน' : 'ตั้งค่าโปรไฟล์');
+  $('whoI').textContent = n ? (n.trim().replace(/^[เแโใไ]+/, '').charAt(0) || n.trim().charAt(0)).toUpperCase() : '?';
+}
+function updateBmi() {
+  const w = +$('pW').value, h = +$('pH').value, ok = w >= 20 && w <= 250 && h >= 100 && h <= 230;
+  $('bmiBox').hidden = !ok; if (ok) $('bmiV').textContent = (w / Math.pow(h / 100, 2)).toFixed(1);
+}
+{
+  const r = DB.getProfile();
+  if (r) {
+    $('pName').value = r.display_name || ''; $('pW').value = r.weight_kg || ''; $('pH').value = r.height_cm || '';
+    $('pC').checked = r.consent_llm !== false;
+    document.querySelectorAll('input[name="goal"]').forEach(x => { x.checked = x.value === r.goal; });
+  }
+  updateWho(); updateBmi();
+}
+['pW', 'pH'].forEach(id => $(id).addEventListener('input', () => { updateBmi(); $(id === 'pW' ? 'eW' : 'eH').textContent = ''; }));
+$('pf').onsubmit = (e) => {
+  e.preventDefault();
+  const w = $('pW').value, h = $('pH').value; let ok = true;
+  $('eW').textContent = w && (+w < 20 || +w > 250) ? 'น้ำหนักต้องอยู่ระหว่าง 20 ถึง 250 กก.' : '';
+  $('eH').textContent = h && (+h < 100 || +h > 230) ? 'ส่วนสูงต้องอยู่ระหว่าง 100 ถึง 230 ซม.' : '';
+  if ($('eW').textContent || $('eH').textContent) { ok = false; (($('eW').textContent ? $('pW') : $('pH'))).focus(); }
+  if (!ok) return;
+  DB.saveProfile({ display_name: $('pName').value.trim(), weight_kg: +w || null, height_cm: +h || null, goal: goalVal(), consent_llm: $('pC').checked });
+  updateWho(); go('check');
+};
+const profile = () => {
+  const r = DB.getProfile();
+  if (!r) return { name: '', w: 0, h: 0, goal: '' };
+  if (r.consent_llm === false) return { name: '', w: 0, h: 0, goal: '', blocked: true };
+  return { name: r.display_name || '', w: r.weight_kg || 0, h: r.height_cm || 0, goal: r.goal || '' };
+};
+
+/* ---------- chatbot (rule-based demo) ---------- */
+const log = $('log');
+function add(cls, t) { const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = t; log.appendChild(d); log.scrollTop = log.scrollHeight; }
+function bot(t) { add('bot', t); }
+function has(q, words) { return words.some(w => q.includes(w)); }
+function progressText() {
+  const d = DB.all(), ss = d.workout_sessions;
+  if (!ss.length) return 'ยังไม่มีประวัติในฐานข้อมูล ลองวิเคราะห์สักคลิปก่อน หรือกด "เติมข้อมูลตัวอย่าง" ที่หน้าฐานข้อมูล';
+  const ex = lastSummary ? lastSummary.exercise : ss[ss.length - 1].exercise, lab = FC.CFG[ex].label;
+  const same = ss.filter(x => x.exercise === ex);
+  if (same.length < 2) return `มีประวัติ ${ss.length} ครั้ง แต่ท่า${lab}มีเพียง ${same.length} ครั้ง ยังเทียบความคืบหน้าไม่ได้`;
+  const a = same[same.length - 2], b = same[same.length - 1], diff = b.score - a.score;
+  const ids = new Set(same.map(x => x.id)), repIds = new Set(d.reps.filter(r => ids.has(r.session_id)).map(r => r.id)), cnt = {};
+  d.rep_errors.forEach(e => { if (repIds.has(e.rep_id)) cnt[e.error_code] = (cnt[e.error_code] || 0) + 1; });
+  const top = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
+  const trend = diff > 0 ? `ดีขึ้น ${diff} จุด` : diff < 0 ? `ลดลง ${-diff} จุด` : 'เท่าเดิม';
+  return `ท่า${lab}: ครั้งก่อนได้ ${a.score}% ครั้งล่าสุดได้ ${b.score}% (${trend}) จากทั้งหมด ${same.length} ครั้งที่บันทึก` + (top ? `\nข้อผิดที่เจอสะสมบ่อยสุด: ${FC.INFO[top[0]][ex].label} (${top[1]} ครั้ง)` : '\nไม่พบข้อผิดสะสมในประวัติ');
+}
+function answer(raw) {
+  const q = raw.toLowerCase(), p = profile(), s = lastSummary, nm = p.name ? p.name + ' ' : '';
+  if (has(q, ['เจ็บ', 'ปวด', 'บาดเจ็บ', 'เสียว'])) return 'ถ้ามีอาการเจ็บหรือปวดขณะออกกำลังกาย ให้หยุดก่อน และปรึกษาแพทย์หรือนักกายภาพบำบัด ระบบนี้ประเมินได้แค่ท่าจากมุมข้อต่อ ไม่สามารถวินิจฉัยอาการได้';
+  if (has(q, ['น้ำหนัก', 'ส่วนสูง', 'bmi', 'ดัชนี', 'โปรไฟล์', 'ฉันคือใคร'])) {
+    if (p.blocked) return 'คุณปิดการให้โค้ชใช้ข้อมูลโปรไฟล์ไว้ เปิดได้ที่หน้าโปรไฟล์';
+    if (!p.w || !p.h) return 'ยังไม่มีน้ำหนัก/ส่วนสูงในโปรไฟล์ กรอกที่หน้าโปรไฟล์ได้เลย กรอกครั้งเดียวแล้วโค้ชใช้ต่อได้';
+    const bmi = p.w / Math.pow(p.h / 100, 2);
+    return `${nm}น้ำหนัก ${p.w} กก. ส่วนสูง ${p.h} ซม. คิดเป็น BMI ประมาณ ${bmi.toFixed(1)}${p.goal ? ' เป้าหมาย: ' + p.goal : ''} (BMI เป็นแค่ค่าอ้างอิงคร่าว ๆ ไม่ได้บอกท่าหรือสมรรถภาพ)`;
+  }
+  if (has(q, ['สวัสดี', 'หวัดดี', 'hello', 'hi'])) return `สวัสดี${p.name ? ' คุณ' + p.name : ''} ถามผลการวิเคราะห์หรือความคืบหน้าได้เลย`;
+  if (has(q, ['ประวัติ', 'ครั้งก่อน', 'พัฒนา', 'ดีขึ้น', 'เทียบ', 'ความคืบหน้า', 'ฐานข้อมูล'])) return progressText();
+  if (!s) return 'ยังไม่มีผลวิเคราะห์ ลองวิเคราะห์วิดีโอหรือเลือกตัวอย่างจำลองที่หน้าตรวจท่าก่อน แล้วถามใหม่ได้';
+  const ex = s.exercise, top = s.issues[0];
+  if (has(q, ['กี่ครั้ง', 'นับ', 'จำนวน'])) return `นับได้ ${s.total} ครั้ง เป็นครั้งที่ท่าถูก ${s.good} ครั้ง`;
+  if (has(q, ['คะแนน', 'ถูกไหม', 'ถูกมั้ย', 'ดีไหม', 'ดีมั้ย', 'ผลเป็นไง', 'สรุป'])) return `${nm}ท่า${s.label}ได้ ${s.score}% (${s.good}/${s.total} ครั้งถูก)${top ? ' ข้อที่พบบ่อยสุดคือ "' + top.label + '"' : ' ไม่พบข้อผิดที่ระบบตรวจได้'}`;
+  if (has(q, ['ผิด', 'แก้', 'ปรับ', 'ปัญหา', 'ข้อเสีย'])) {
+    if (!s.issues.length) return 'ระบบไม่พบข้อผิดในคลิปนี้ ลองถ่ายหลายมุมหรือเพิ่มจำนวนครั้งเพื่อความมั่นใจ';
+    return s.issues.map((i, k) => `${k + 1}. ${i.label} (${i.count}/${s.total} ครั้ง)\n   แก้: ${i.tip}`).join('\n');
+  }
+  if (has(q, ['ลึก', 'ย่อ', 'เข่า', 'ศอก', 'ลงต่ำ'])) { const i = s.issues.find(x => x.code === 'shallow'); return i ? `${i.label}: ${i.tip}` : `ความลึกผ่านเกณฑ์ (มุมต่ำสุดเฉลี่ย ${Math.round(s.avgMin)}°)`; }
+  if (has(q, ['หลัง', 'ก้ม', 'เอน', 'โน้ม'])) { const i = s.issues.find(x => x.code === 'lean'); return i ? `${i.label}: ${i.tip}` : (ex === 'squat' ? 'ไม่พบว่าลำตัวโน้มเกินเกณฑ์ในคลิปนี้' : 'ข้อนี้ใช้กับสควอต ในวิดพื้นระบบดูแนวลำตัวแทน'); }
+  if (has(q, ['สะโพก', 'ตก', 'เส้นตรง', 'แนวลำตัว'])) { const i = s.issues.find(x => x.code === 'sag'); return i ? `${i.label}: ${i.tip}` : 'ไม่พบปัญหาแนวลำตัวในคลิปนี้ (หรือท่านี้ไม่ใช้เกณฑ์ดังกล่าว)'; }
+  if (has(q, ['เร็ว', 'ช้า', 'จังหวะ'])) { const i = s.issues.find(x => x.code === 'fast'); return i ? `${i.label}: ${i.tip}` : `จังหวะผ่านเกณฑ์ ค่าเฉลี่ยต่อครั้งประมาณ ${(an.reps.reduce((a, r) => a + r.dur, 0) / Math.max(1, an.reps.length)).toFixed(1)} วินาที`; }
+  if (has(q, ['ซ้อม', 'โปรแกรม', 'แผน', 'เซ็ต', 'ฝึก', 'ควร'])) {
+    const base = s.score >= 80 ? 'ท่าโดยรวมดี เพิ่มความท้าทายทีละน้อย เช่น เพิ่มจำนวนครั้งหรือชะลอจังหวะลง' : 'ลดจำนวนครั้งลง (เช่น 2–3 เซ็ต เซ็ตละ 5–8 ครั้ง) เน้นท่าถูกก่อนเพิ่มปริมาณ';
+    return `${base}${top ? '\nโฟกัสหลัก: ' + top.label + ' → ' + top.tip : ''}\nถ่ายวิดีโอซ้ำทุก 1–2 สัปดาห์เพื่อเทียบคะแนน${p.goal ? '\n(เป้าหมายของคุณ: ' + p.goal + ')' : ''}\nนี่เป็นแนวทางทั่วไป ไม่ใช่โปรแกรมเฉพาะบุคคล`;
+  }
+  return 'ผมตอบได้เรื่อง: ผลรวม/คะแนน, ข้อที่ทำผิดและวิธีแก้, ความลึก, หลัง/ลำตัว, จังหวะ, ความคืบหน้าเทียบครั้งก่อน, การซ้อม และน้ำหนัก/ส่วนสูงในโปรไฟล์ ลองถามใหม่ได้เลย';
+}
+$('qf').onsubmit = (e) => { e.preventDefault(); const t = $('q').value.trim(); if (!t) return; add('me', t); $('q').value = ''; setTimeout(() => bot(answer(t)), 250); };
+['ผมทำผิดตรงไหน', 'ได้กี่ครั้ง', 'ดีขึ้นไหมเทียบครั้งก่อน', 'ควรซ้อมยังไง', 'น้ำหนักส่วนสูงฉัน'].forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { $('q').value = t; $('qf').requestSubmit(); }; $('chips').appendChild(b); });
+{ const p = profile(); bot(`สวัสดี${p.name ? ' คุณ' + p.name : ''} ผมเป็นโค้ชตรวจท่า วิเคราะห์วิดีโอที่หน้าตรวจท่าก่อน แล้วกลับมาถามผลที่นี่ได้เลย`); }
+
+/* ---------- database page ---------- */
+$('tblSel').onchange = renderTable;
+$('wipe').onclick = () => { DB.wipe(); updateWho(); };
+$('seed').onclick = () => {
+  const plan = [[21, 'squat', { reps: 5, depth: 128, lean: 66, seed: 11 }], [14, 'squat', { reps: 5, depth: 118, lean: 60, seed: 12 }], [7, 'squat', { reps: 5, depth: 108, lean: 54, seed: 13 }], [2, 'squat', { reps: 6, depth: 96, lean: 40, seed: 14 }]];
+  plan.forEach(([days, kind, o]) => {
+    const a = new FC.RepAnalyzer({ aspect: 1, exercise: 'auto' }); FC.synth(kind, o).forEach(f => a.update(f.lm, f.t));
+    const sm = a.summary(); if (sm.total) DB.saveSession(sm, a, 'demo', new Date(Date.now() - days * 864e5).toISOString());
+  });
+  DB.log('INSERT x4 sessions (ข้อมูลตัวอย่างย้อนหลัง 3 สัปดาห์)');
+};
+setBusy(false); renderTable(); route();
+</script>
+</body>
+</html>
